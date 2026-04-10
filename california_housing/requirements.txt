@@ -1,0 +1,10 @@
+django
+djangorestframework
+whitenoise
+scikit-learn
+numpy
+django-cors-headers
+django-filter
+gunicorn
+dj-database-url
+psycopg2-binary

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>House Price Predictor</title>
+    <style>
+        body {
+            margin: 30px;
+            font-family: Arial;
+            background: #eeeeee;
+        }
+        h1, h2 {
+            color: #222;
+        }
+        .main-box {
+            background: white;
+            padding: 20px;
+            width: 460px;
+            border: 1px solid #aaa;
+        }
+        label {
+            font-weight: bold;
+            display: block;
+            margin-top: 10px;
+        }
+        input {
+            display: block;
+            width: 100%;
+            padding: 5px;
+            margin-top: 4px;
+            box-sizing: border-box;
+        }
+        .btn-row {
+            margin-top: 15px;
+        }
+        button {
+            padding: 8px 14px;
+            margin-right: 6px;
+            margin-top: 6px;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        #msg {
+            margin-top: 15px;
+            font-size: 14px;
+        }
+        hr {
+            margin: 20px 0;
+            border: none;
+            border-top: 1px solid #ccc;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+        th, td {
+            border: 1px solid #aaa;
+            padding: 5px;
+            text-align: left;
+        }
+        th {
+            background: #ddd;
+        }
+        p.note {
+            font-size: 12px;
+            color: gray;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>California House Price Predictor</h1>
+<p>Built with Django REST Framework + ML model</p>
+
+<div class="main-box">
+
+    <h2>Enter Details</h2>
+    <p class="note">For GET single / PUT / PATCH / DELETE — enter the Record ID. For POST — leave ID empty.</p>
+
+    <label>Record ID <span style="font-weight:normal; color:gray;">(leave empty for POST)</span></label>
+    <input type="number" id="record-id" placeholder="e.g. 3">
+
+    <label>Median Income</label>
+    <input type="number" id="med_inc" step="0.01" value="8.3252">
+
+    <label>House Age</label>
+    <input type="number" id="house_age" step="1" value="41">
+
+    <label>Avg Rooms</label>
+    <input type="number" id="ave_rooms" step="0.01" value="6.98">
+
+    <label>Avg Bedrooms</label>
+    <input type="number" id="ave_bedrms" step="0.001" value="1.023">
+
+    <label>Population</label>
+    <input type="number" id="population" step="1" value="322">
+
+    <label>Avg Occupancy</label>
+    <input type="number" id="ave_occup" step="0.01" value="2.55">
+
+    <label>Latitude</label>
+    <input type="number" id="latitude" step="0.001" value="37.88">
+
+    <label>Longitude</label>
+    <input type="number" id="longitude" step="0.001" value="-122.23">
+
+    <div class="btn-row">
+        <button style="background:#4CAF50;" onclick="doPost()">POST (Create)</button>
+        <button style="background:#2196F3;" onclick="doGetAll()">GET All</button>
+        <button style="background:#00BCD4;" onclick="doGetOne()">GET One</button>
+        <button style="background:#FF9800;" onclick="doPut()">PUT (Update)</button>
+        <button style="background:#9C27B0;" onclick="doPatch()">PATCH (Partial)</button>
+        <button style="background:#f44336;" onclick="doDelete()">DELETE</button>
+    </div>
+
+    <div id="msg"></div>
+
+    <hr>
+
+    <div id="table-div" style="display:none;">
+        <h2>All Records</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Income</th>
+                    <th>Age</th>
+                    <th>Price</th>
+                    <th>Remove</th>
+                </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+        </table>
+        <p id="page-info" class="note"></p>
+    </div>
+
+</div>
+
+
+<script>
+
+    var BASE = '/api/predictions/';
+
+    function getCSRF() {
+        var cookies = document.cookie.split(';');
+        for (var i = 0; i < cookies.length; i++) {
+            var c = cookies[i].trim();
+            if (c.startsWith('csrftoken=')) {
+                return c.split('=')[1];
+            }
+        }
+        return '';
+    }
+
+    function showMsg(text, color) {
+        var el = document.getElementById('msg');
+        el.style.color = color;
+        el.innerHTML = text;
+    }
+
+    function getFields() {
+        return {
+            med_inc:    parseFloat(document.getElementById('med_inc').value),
+            house_age:  parseFloat(document.getElementById('house_age').value),
+            ave_rooms:  parseFloat(document.getElementById('ave_rooms').value),
+            ave_bedrms: parseFloat(document.getElementById('ave_bedrms').value),
+            population: parseFloat(document.getElementById('population').value),
+            ave_occup:  parseFloat(document.getElementById('ave_occup').value),
+            latitude:   parseFloat(document.getElementById('latitude').value),
+            longitude:  parseFloat(document.getElementById('longitude').value)
+        };
+    }
+
+    function getId() {
+        return document.getElementById('record-id').value;
+    }
+
+    // POST - create new record
+    function doPost() {
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', BASE);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.setRequestHeader('X-CSRFToken', getCSRF());
+        xhr.onload = function() {
+            var data = JSON.parse(xhr.responseText);
+            if (xhr.status == 201) {
+                showMsg('Created! ID = ' + data.id + ' | Price = $' + (data.predicted_price * 100000).toFixed(0), 'green');
+            } else {
+                showMsg('Error: ' + JSON.stringify(data), 'red');
+            }
+        };
+        xhr.send(JSON.stringify(getFields()));
+    }
+
+    // GET all records
+    function doGetAll() {
+        document.getElementById('table-div').style.display = 'block';
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', BASE);
+        xhr.onload = function() {
+            var data = JSON.parse(xhr.responseText);
+            var records = data.results;
+            var tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+            if (records.length == 0) {
+                tbody.innerHTML = '<tr><td colspan="5">No records found.</td></tr>';
+                showMsg('No records in database.', 'gray');
+                return;
+            }
+            for (var i = 0; i < records.length; i++) {
+                var r = records[i];
+                var tr = document.createElement('tr');
+                tr.id = 'row-' + r.id;
+                tr.innerHTML =
+                    '<td>' + r.id + '</td>' +
+                    '<td>' + r.med_inc + '</td>' +
+                    '<td>' + r.house_age + '</td>' +
+                    '<td>$' + (r.predicted_price * 100000).toFixed(0) + '</td>' +
+                    '<td><button style="background:#f44336;color:white;border:none;padding:3px 8px;cursor:pointer;" onclick="quickDelete(' + r.id + ')">X</button></td>';
+                tbody.appendChild(tr);
+            }
+            document.getElementById('page-info').innerHTML =
+                'Total: ' + data.count + ' | Next: ' + (data.next ? 'yes' : 'no') + ' | Prev: ' + (data.previous ? 'yes' : 'no');
+            showMsg('Loaded ' + records.length + ' records.', 'green');
+        };
+        xhr.send();
+    }
+
+    // GET single record by ID
+    function doGetOne() {
+        var id = getId();
+        if (id == '') { showMsg('Please enter a Record ID to GET one record.', 'red'); return; }
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', BASE + id + '/');
+        xhr.onload = function() {
+            var data = JSON.parse(xhr.responseText);
+            if (xhr.status == 200) {
+                showMsg(
+                    'Record #' + data.id + '<br>' +
+                    'Income: ' + data.med_inc + ' | Age: ' + data.house_age + ' | Price: $' + (data.predicted_price * 100000).toFixed(0),
+                    'green'
+                );
+            } else {
+                showMsg('Error: ' + JSON.stringify(data), 'red');
+            }
+        };
+        xhr.send();
+    }
+
+    // PUT - full update (all fields required)
+    function doPut() {
+        var id = getId();
+        if (id == '') { showMsg('Please enter a Record ID for PUT.', 'red'); return; }
+        var xhr = new XMLHttpRequest();
+        xhr.open('PUT', BASE + id + '/');
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.setRequestHeader('X-CSRFToken', getCSRF());
+        xhr.onload = function() {
+            var data = JSON.parse(xhr.responseText);
+            if (xhr.status == 200) {
+                showMsg('PUT done! Updated price = $' + (data.predicted_price * 100000).toFixed(0), 'green');
+            } else {
+                showMsg('Error: ' + JSON.stringify(data), 'red');
+            }
+        };
+        xhr.send(JSON.stringify(getFields()));
+    }
+
+    // PATCH - partial update (only send filled fields)
+    function doPatch() {
+        var id = getId();
+        if (id == '') { showMsg('Please enter a Record ID for PATCH.', 'red'); return; }
+
+        // for patch we only send fields that have a value
+        var fieldNames = ['med_inc', 'house_age', 'ave_rooms', 'ave_bedrms', 'population', 'ave_occup', 'latitude', 'longitude'];
+        var body = {};
+        for (var i = 0; i < fieldNames.length; i++) {
+            var val = document.getElementById(fieldNames[i]).value;
+            if (val != '') {
+                body[fieldNames[i]] = parseFloat(val);
+            }
+        }
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('PATCH', BASE + id + '/');
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.setRequestHeader('X-CSRFToken', getCSRF());
+        xhr.onload = function() {
+            var data = JSON.parse(xhr.responseText);
+            if (xhr.status == 200) {
+                showMsg('PATCH done! Updated price = $' + (data.predicted_price * 100000).toFixed(0), 'green');
+            } else {
+                showMsg('Error: ' + JSON.stringify(data), 'red');
+            }
+        };
+        xhr.send(JSON.stringify(body));
+    }
+
+    // DELETE
+    function doDelete() {
+        var id = getId();
+        if (id == '') { showMsg('Please enter a Record ID to DELETE.', 'red'); return; }
+        if (!confirm('Delete record ' + id + '?')) return;
+        var xhr = new XMLHttpRequest();
+        xhr.open('DELETE', BASE + id + '/');
+        xhr.setRequestHeader('X-CSRFToken', getCSRF());
+        xhr.onload = function() {
+            if (xhr.status == 204) {
+                showMsg('Record ' + id + ' deleted.', 'green');
+                var row = document.getElementById('row-' + id);
+                if (row) row.remove();
+            } else {
+                showMsg('Delete failed. Check the ID.', 'red');
+            }
+        };
+        xhr.send();
+    }
+
+    // quick delete from table
+    function quickDelete(id) {
+        if (!confirm('Delete record ' + id + '?')) return;
+        var xhr = new XMLHttpRequest();
+        xhr.open('DELETE', BASE + id + '/');
+        xhr.setRequestHeader('X-CSRFToken', getCSRF());
+        xhr.onload = function() {
+            if (xhr.status == 204) {
+                var row = document.getElementById('row-' + id);
+                if (row) row.remove();
+                showMsg('Record ' + id + ' deleted.', 'green');
+            }
+        };
+        xhr.send();
+    }
+
+</script>
+
+</body>
+</html>
